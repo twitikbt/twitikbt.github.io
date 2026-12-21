@@ -1,0 +1,31 @@
+set +H
+cat << 'YAMA_EOF' > "$HOME/yt_izin_yenile.py"
+import json, shutil, sys, time
+from pathlib import Path
+from google_auth_oauthlib.flow import InstalledAppFlow
+B = Path(sys.argv[1]); KANAL = sys.argv[2]
+tok = B / "token.json"
+scopes = ["https://www.googleapis.com/auth/youtube"]
+try:
+    eski = json.loads(tok.read_text(encoding="utf-8")).get("scopes")
+    if eski:
+        scopes = eski
+except Exception:
+    pass
+cs = json.loads((B / "client_secret.json").read_text(encoding="utf-8"))
+print("Proje:", (cs.get("installed") or cs.get("web") or {}).get("project_id"), "| izinler:", ", ".join(s.rsplit("/", 1)[-1] for s in scopes))
+flow = InstalledAppFlow.from_client_secrets_file(str(B / "client_secret.json"), scopes)
+creds = flow.run_local_server(
+    port=0, open_browser=False, prompt="consent",
+    authorization_prompt_message="\nLinki uzun basip kopyala, tabletin tarayicisinda ac.\n" + KANAL + " hesabini/kanalini sec.\n'Google bu uygulamayi dogrulamadi' cikarsa: Gelismis > bai77car'a git > Devam.\n\n{url}\n",
+    success_message="Tamam, izin alindi. Termux'a donebilirsin.")
+if not creds.refresh_token:
+    sys.exit("HATA: refresh_token gelmedi, token.json degistirilmedi.")
+if tok.exists():
+    shutil.copy2(tok, B / f"token.json.bak_{time.strftime('%Y%m%d_%H%M%S')}")
+tok.write_text(creds.to_json(), encoding="utf-8")
+print("TOKEN YENILENDI:", B.name, "(icerik gosterilmedi)")
+YAMA_EOF
+
+# 1) TikTok botu (@dailyviraldancing kanalini sec)
+python "$HOME/yt_izin_yenile.py" /sdcard/Download/bot "@dailyviraldancing" && python -m py_compile /sdcard/Download/bot/bot.py /sdcard/Download/bot/montaj.py && pkill -9 -f "python.*bot\.py" 2>/dev/null || true && tmux kill-session -t tiktok 2>/dev/null || true && sleep 1 && tmux new-session -d -s tiktok "$HOME/tiktok_baslat.sh" && sleep 3 && tmux capture-pane -pt tiktok -S -12
